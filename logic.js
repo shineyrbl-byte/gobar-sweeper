@@ -1,0 +1,12 @@
+// Gobar Sweeper: cross the field without stepping into anything. The first step is always clean.
+export const FIELDS = [{ name: 'The garden', w: 8, h: 8, n: 9 }, { name: 'The meadow', w: 10, h: 12, n: 20 }, { name: 'The cow fair', w: 12, h: 15, n: 36 }];
+export const around = (g, i) => { const x = i % g.w, y = Math.floor(i / g.w), o = []; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if ((a || b) && x + a >= 0 && x + a < g.w && y + b >= 0 && y + b < g.h) o.push(i + a + b * g.w); return o; };
+export const field = (k, r = Math.random) => ({ ...FIELDS[k], k, r, bad: null, open: new Set(), flag: new Set(), over: null, t: 0 });
+export const count = (g, i) => around(g, i).filter((j) => g.bad.has(j)).length;
+function lay(g, i) { const no = new Set([i, ...around(g, i)]), l = Array.from({ length: g.w * g.h }, (_, j) => j).filter((j) => !no.has(j)); for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(g.r() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; } g.bad = new Set(l.slice(0, g.n)); }
+export function step(g, i) { if (g.over || g.flag.has(i)) return g; if (!g.bad) lay(g, i); if (g.open.has(i)) { const a = around(g, i); if (a.filter((j) => g.flag.has(j)).length === count(g, i)) for (const j of a) if (!g.open.has(j) && !g.flag.has(j)) dig(g, j); } else dig(g, i); if (!g.over && g.open.size === g.w * g.h - g.n) g.over = 'won'; return g; }
+function dig(g, i) { if (g.bad.has(i)) { g.over = 'gobar'; g.foot = i; return; } const q = [i]; while (q.length) { const j = q.pop(); if (g.open.has(j) || g.flag.has(j)) continue; g.open.add(j); if (!count(g, j)) q.push(...around(g, j)); } }
+export const mark = (g, i) => { if (!g.over && !g.open.has(i)) g.flag.has(i) ? g.flag.delete(i) : g.flag.add(i); return g; };
+// What can be known for certain from the open numbers. Used by the hint: it never guesses.
+export function know(g) { if (!g.bad) return null; for (const i of g.open) { const n = count(g, i), a = around(g, i).filter((j) => !g.open.has(j)); if (!a.length) continue; const sure = certain(g, a); if (n === a.length) { const j = a.find((q) => !g.flag.has(q)); if (j !== undefined) return ['bad', j]; } if (sure === n) { const j = a.find((q) => !isBad(g, q)); if (j !== undefined) return ['clean', j]; } } return null; }
+const isBad = (g, j) => around(g, j).some((i) => g.open.has(i) && count(g, i) === around(g, i).filter((q) => !g.open.has(q)).length), certain = (g, a) => a.filter((j) => isBad(g, j)).length;
